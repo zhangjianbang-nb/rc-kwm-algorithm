@@ -1,6 +1,8 @@
 # RC-KWM v2：重整化一致的多尺度潜变量动力学
 
 > 2026-11-30 · 从 14,374 篇本地论文的前沿缺口出发，设计一个新算法，并用 CPU 原型与 ChatGPT 外部评审验证/修正。
+>
+> 在线报告：<https://zhangjianbang-nb.github.io/rc-kwm-algorithm/>
 
 ## 交付物
 
