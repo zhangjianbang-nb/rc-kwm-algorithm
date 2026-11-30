@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RC-KWM v2 · 重整化一致的多尺度潜变量动力学</title>
+<meta name="description" content="从 14,374 篇论文的前沿缺口出发，设计 RC-KWM：交换缺陷与闭包误差分离的多尺度 Koopman 世界模型。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Ccircle cx=%2216%22 cy=%2216%22 r=%2210%22 fill=%22%23b8402a%22/%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/katex/katex.min.css">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="inner">
+    <div class="brand"><span class="dot"></span>RC-KWM <small>v2 · 2026-11-30</small></div>
+    <nav class="topnav">
+      <a href="#frontier">前沿</a>
+      <a href="#gap">缺口</a>
+      <a href="#math">数学</a>
+      <a href="#arch">架构</a>
+      <a href="#proto">原型</a>
+      <a href="#limits">边界</a>
+      <a href="#review">评审</a>
+      <a href="#refs">参考</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- ================= HERO ================= -->
+<section class="hero">
+  <div class="hero-grid">
+    <div>
+      <div class="kicker">Algorithm Design · Frontier Survey · External Review</div>
+      <h1>粗层，<br>必须由细层<span class="thin">导出。</span></h1>
+      <p class="sub">RC-KWM v2 —— 重整化一致的多尺度潜变量动力学。把「跨尺度算符交换」与「粗层 Markov 闭包」拆成两个可测量、可消融的结构条件，而不是又一个把 Koopman、RG、World Model 拼在一起的名字。</p>
+      <div class="meta">
+        <span><i></i>14,374 篇本地语料</span>
+        <span><i></i>114 篇定向扫描</span>
+        <span><i></i>15 项断言全 PASS</span>
+        <span><i></i>ChatGPT 外部评审已归档</span>
+      </div>
+    </div>
+    <div class="hero-art">
+      <svg viewBox="0 0 360 340" role="img" aria-label="三个尺度的谱与粗化箭头">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+            <path d="M0,0 L10,5 L0,10 z" fill="#b8402a"></path>
+          </marker>
+        </defs>
+        <!-- coarse -->
+        <rect x="86" y="28" width="238" height="62" rx="4" fill="rgba(184,64,42,.06)" stroke="#b8402a" stroke-width="1.1"></rect>
+        <text x="102" y="52" font-family="Noto Sans CJK SC, sans-serif" font-size="12" fill="#b8402a">粗层 · d_c = 3</text>
+        <g fill="#b8402a">
+          <circle cx="250" cy="64" r="4"></circle><circle cx="278" cy="64" r="4"></circle><circle cx="306" cy="64" r="4"></circle>
+        </g>
+        <line x1="102" y1="64" x2="228" y2="64" stroke="#d8b3a7" stroke-width="1"></line>
+        <!-- mid -->
+        <rect x="56" y="126" width="268" height="72" rx="4" fill="rgba(32,92,86,.055)" stroke="#205c56" stroke-width="1.1"></rect>
+        <text x="72" y="150" font-family="Noto Sans CJK SC, sans-serif" font-size="12" fill="#205c56">中层 · d_m = 6</text>
+        <g fill="#205c56">
+          <circle cx="228" cy="168" r="4"></circle><circle cx="250" cy="168" r="4"></circle><circle cx="272" cy="168" r="4"></circle><circle cx="294" cy="168" r="4"></circle>
+        </g>
+        <line x1="72" y1="168" x2="206" y2="168" stroke="#a9c3bd" stroke-width="1"></line>
+        <!-- fine -->
+        <rect x="26" y="234" width="298" height="82" rx="4" fill="rgba(47,95,138,.05)" stroke="#2f5f8a" stroke-width="1.1"></rect>
+        <text x="42" y="258" font-family="Noto Sans CJK SC, sans-serif" font-size="12" fill="#2f5f8a">细层 · d = 12</text>
+        <g fill="#2f5f8a">
+          <circle cx="196" cy="280" r="4"></circle><circle cx="218" cy="280" r="4"></circle><circle cx="240" cy="280" r="4"></circle><circle cx="262" cy="280" r="4"></circle><circle cx="284" cy="280" r="4"></circle><circle cx="306" cy="280" r="4"></circle>
+        </g>
+        <line x1="42" y1="280" x2="174" y2="280" stroke="#b8c9d8" stroke-width="1"></line>
+        <!-- arrows -->
+        <path d="M205,234 C205,210 205,190 205,198" fill="none" stroke="#b8402a" stroke-width="1.3" marker-end="url(#ar)"></path>
+        <path d="M205,198 C205,188 205,180 205,172" fill="none" stroke="#b8402a" stroke-width="1.3" marker-end="url(#ar)"></path>
+        <text x="214" y="212" font-family="Noto Sans Mono CJK SC, monospace" font-size="10" fill="#b8402a">C₂</text>
+        <text x="214" y="188" font-family="Noto Sans Mono CJK SC, monospace" font-size="10" fill="#205c56">C₁</text>
+        <!-- beta -->
+        <text x="26" y="330" font-family="Noto Sans Mono CJK SC, monospace" font-size="9.5" fill="#6b675d">β_g ≥ 0 · 谱隙随粗化打开</text>
+      </svg>
+      <div class="cap">FIG. 0 — 尺度链与谱的逐层截断</div>
+    </div>
+  </div>
+
+  <div class="stat-grid">
+    <div class="stat"><div class="v">14,374</div><div class="k">本地 arXiv 语料（2022–2026）</div></div>
+    <div class="stat"><div class="v">114</div><div class="k">10 组查询 · 定向扫描</div></div>
+    <div class="stat acc"><div class="v">7<small>/0</small></div><div class="k">Koopman 标题 / RG 标题</div></div>
+    <div class="stat"><div class="v">6.8<small>×</small></div><div class="k">零粗数据 vs 独立拟合（MSE@200）</div></div>
+  </div>
+
+  <div class="abstract">
+    <div class="lab">摘要<br>ABSTRACT</div>
+    <div>
+      <p><span class="drop">世</span>界模型不缺参数，缺的是尺度之间的约束。过去两年 615 篇标题含 “world model” 的论文里，只有 7 篇标题含 Koopman、0 篇含 renormalization；多尺度 Koopman 只出现在图像生成与控制理论，没有一篇把「跨尺度算符交换」当作潜变量动力学的硬约束。</p>
+      <p>RC-KWM 把这件事拆成两条可检验的条件：<strong>交换</strong>——粗层算子必须由细层导出，缺陷 <em>D</em><sub>comm</sub> 可测；<strong>闭包</strong>——粗层必须 Markov，误差 <em>D</em><sub>close</sub> 可测。v1 把两者混为一谈，被外部评审当场指出「对任意 C 精确交换」不成立；v2 改成充要条件，并加入结构闭包与有限阶记忆核，正面回应 Mori–Zwanzig 记忆效应。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ================= FRONTIER ================= -->
+<section id="frontier">
+  <div class="sec-head"><div class="sec-num">01 / SURVEY</div><h2>前沿地图：114 篇里没有这个交叉点</h2></div>
+  <p class="lede">扫描协议：arXiv API，10 组定向查询，2024–2026，3.2 秒限速，代理 9981；去重后 109 个 ID，按主题归为 114 条记录。查询词覆盖 Koopman 世界模型、多尺度 Koopman、RG 与机器学习、RG 潜变量动力学、尺度等变动力学、长时程世界模型、最优传输世界模型、谱潜变量动力学、分层 Koopman。</p>
+
+  <div class="bars">
+    <div class="bar"><div class="lab">RG × machine learning</div><div class="track"><div class="fill" style="width:100%"></div></div><div class="n">25</div></div>
+    <div class="bar"><div class="lab">World model · long horizon</div><div class="track"><div class="fill" style="width:100%"></div></div><div class="n">25</div></div>
+    <div class="bar"><div class="lab">Spectral latent dynamics</div><div class="track"><div class="fill" style="width:60%"></div></div><div class="n">15</div></div>
+    <div class="bar"><div class="lab">Koopman world model</div><div class="track"><div class="fill" style="width:40%"></div></div><div class="n">10</div></div>
+    <div class="bar"><div class="lab">Koopman multi-scale</div><div class="track"><div class="fill" style="width:40%"></div></div><div class="n">10</div></div>
+    <div class="bar"><div class="lab">Hierarchical Koopman</div><div class="track"><div class="fill" style="width:40%"></div></div><div class="n">10</div></div>
+    <div class="bar"><div class="lab">Scale-equivariant dynamics</div><div class="track"><div class="fill" style="width:36%"></div></div><div class="n">9</div></div>
+    <div class="bar"><div class="lab">Optimal transport × world model</div><div class="track"><div class="fill" style="width:32%"></div></div><div class="n">8</div></div>
+    <div class="bar"><div class="lab">RG latent dynamics</div><div class="track"><div class="fill" style="width:4%"></div></div><div class="n">1</div></div>
+    <div class="bar"><div class="lab">Koopman renormalization</div><div class="track"><div class="fill" style="width:4%"></div></div><div class="n">1</div></div>
+  </div>
+  <div class="bar-note">COUNT = 查询命中条数，未去重；跨查询重复约 5 条。</div>
+
+  <h3>代表性工作与它们留下的缺口</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>arXiv</th><th>工作</th><th>它做了什么</th><th>留下的缺口</th></tr></thead>
+      <tbody>
+        <tr><td class="id">2607.19719</td><td class="t">Koopman Dreamer</td><td>谱约束的潜变量动力学，给世界模型想象提供稳定性误差界。</td><td class="gap">单尺度；没有跨尺度一致性。</td></tr>
+        <tr><td class="id">2611.34597</td><td class="t">μMPC</td><td>Koopman 线性化预编译，把 MPC 化成 action-only QP，决策变量与提升维数无关。</td><td class="gap">线性化是局部的；没有粗化链。</td></tr>
+        <tr><td class="id">2611.04760</td><td class="t">Koopman Generative Operators</td><td>把 Koopman 算子当作概率时间序列生成器。</td><td class="gap">预测器，不是控制用世界模型。</td></tr>
+        <tr><td class="id">2611.11521</td><td class="t">K-PWM</td><td>部分观测下的双线性结构世界模型，控制导向。</td><td class="gap">双线性但仍是单尺度。</td></tr>
+        <tr><td class="id">2611.00951</td><td class="t">Why Koopman Structure Does Not Help…</td><td>人形全身跟踪的负结果：强制全局线性会伤精度。</td><td class="gap">划出边界：线性骨架不能替代非线性。</td></tr>
+        <tr><td class="id">2510.12220</td><td class="t">Hierarchical Koopman Diffusion</td><td>尺度特异子空间，加速图像生成并解释扩散轨迹。</td><td class="gap">生成任务；没有算符交换约束。</td></tr>
+        <tr><td class="id">2506.15586</td><td class="t">Time Scale Separation &amp; Hierarchical Control</td><td>用 Koopman 算子做时间尺度分离与分层控制（控制理论）。</td><td class="gap">非学习框架；不处理潜变量世界模型。</td></tr>
+        <tr><td class="id">2611.24222</td><td class="t">MSA Action Guidance</td><td>半松弛最优传输，把当前帧作为反事实目的地，纠正漂移世界模型。</td><td class="gap">目标引导，不解决跨尺度闭包。</td></tr>
+        <tr><td class="id">2611.00422</td><td class="t">A Spectral RG View of Learning</td><td>用谱重整化群视角看训练动力学。</td><td class="gap">训练过程，不是环境世界模型。</td></tr>
+        <tr><td class="id">2608.28581</td><td class="t">RG-guided Lattice Upscaling</td><td>重整化引导的格点场级联上采样。</td><td class="gap">物理场生成，不是潜变量动力学。</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-cap">表 1 — 10 篇代表性工作；完整 114 条在 `research/arxiv_scan.json`。</div>
+</section>
+
+<!-- ================= GAP ================= -->
+<section id="gap">
+  <div class="sec-head"><div class="sec-num">02 / GAP</div><h2>缺口不是「再加一个模块」</h2></div>
+  <p class="lede">把 Koopman、RG、World Model 三个词放进同一个标题，不构成方法创新。真正空着的是三个具体问题：粗化映射何时能诱导一个可交换的粗层算子？粗层何时是 Markov 的？RG 除了当正则项的名字，还能提供什么可检验的结构？</p>
+
+  <div class="grid-3">
+    <div class="card accent"><span class="tag">GAP 01</span><h4>单尺度是常态</h4><p>7 篇 Koopman 世界模型全部在一个潜空间里学一个算子。多尺度只出现在图像生成（尺度特异子空间）和控制理论（时间尺度分离），没有跨尺度算符交换。</p></div>
+    <div class="card teal"><span class="tag">GAP 02</span><h4>RG 缺席</h4><p>标题含 renormalization 的世界模型为 0。RG 被用于训练动力学、生成过程和物理场粗化，但没有用于「潜变量动力学的粗化链 + 固定点」。</p></div>
+    <div class="card gold"><span class="tag">GAP 03</span><h4>负结果划出边界</h4><p>2611.00951 证明强制全局线性会伤人形跟踪。任何「Koopman 世界模型」都必须回答：非线性残差放哪里？粗层线性规划会不会丢动作曲率？</p></div>
+  </div>
+
+  <div class="quote">
+    多尺度表示、多尺度动力学、跨尺度算符交换是三个概念；前两个不自动推出第三个。第三个才可能构成真正的理论核心。
+    <span class="who">— ChatGPT 外部评审，2026-11-30</span>
+  </div>
+
+  <p>所以 RC-KWM 的第一版设计刻意只做一件事：把「粗层由细层导出」写成硬约束 <em>K</em><sub>c</sub> = <em>C K C</em><sup>+</sup>，再用残差闭包把非线性赶进被积掉的快子空间。原型验证了这个机制在构造满足不变子空间时确实有效（200 步 MSE 0.0175 vs 独立拟合 0.1192）。但评审随后指出两个更深的问题——见下一节。</p>
+</section>
+
+<!-- ================= MATH ================= -->
+<section id="math">
+  <div class="sec-head"><div class="sec-num">03 / MATH</div><h2>两条条件：交换，与闭包</h2></div>
+  <p class="lede">v1 的错误是把「交换」当成无条件成立。v2 把它改成充要条件，并把「闭包」单独拎出来：即使交换成立，粗层仍可能因为被消除的快变量而带有记忆。</p>
+
+  <h3>3.1 设定与两个假设</h3>
+  <div class="mathbox"><div class="cap">细层动力学 / 粗化</div>
+  \[ z_{t+1}=Kz_t+Ba_t+r(z_t)+\varepsilon_t,\qquad y_t=Cz_t,\qquad C\in\mathbb R^{d_c\times d} \]
+  </div>
+  <div class="mathbox"><div class="cap">A1 · 不变商空间（交换的前提）</div>
+  \[ K\ker(C)\subseteq\ker(C)\quad\Longleftrightarrow\quad CK(I-P_C)=0,\qquad P_C=C^{+}C \]
+  </div>
+  <div class="mathbox"><div class="cap">A2 · Markov 闭包（预测的前提）</div>
+  \[ Cr(z)=g_\theta(Cz,a)\quad\text{for all }z\text{ in support} \]
+  </div>
+
+  <div class="prop"><span class="plabel">命题 2.1</span>
+    <div class="ptitle">精确交换的充要条件</div>
+    <p>设 \(C\) 满行秩，\(K_c:=CKC^{+}\)。则 \(CK=K_cC\) 当且仅当 \(K\ker(C)\subseteq\ker(C)\)。</p>
+    <div class="proof"><b>证明</b> \(CK-K_cC=CK-CKC^{+}C=CK(I-P_C)\)。右端为零 iff \(CK\) 的像落在 \(\operatorname{row}(C)\)，等价于 \(K\ker(C)\subseteq\ker(C)\)。∎</div>
+  </div>
+
+  <div class="mathbox"><div class="cap">交换缺陷 · 粗层精确动力学</div>
+  \[ \Delta_C(K):=CK-K_cC=CK(I-P_C),\qquad D_{\mathrm{comm}}:=\|\Delta_C(K)\|_F \]
+  \[ y_{t+1}=K_cy_t+B_ca_t+\Delta_C(K)z_t+Cr(z_t)+C\varepsilon_t \]
+  </div>
+
+  <p><strong>v1 错在哪里：</strong>它声称对任意 \(C\)，\(K_c=CKC^{+}\) 都满足 \(CK=K_cC\)。反例：\(C\) 只保留第一个坐标，\(K\) 把第二个坐标送到第一个坐标，则 \(CK(I-P_C)\neq0\)。评审第一轮就抓到了这一点。v2 不再宣称无条件交换，而是把 \(D_{\mathrm{comm}}\) 当成可测的诊断量。</p>
+
+  <h3>3.2 闭包：比交换更严重</h3>
+  <p>即使 A1 成立，\(Cr(z_t)\) 仍可能依赖 \(z_t\) 而不只是 \(y_t\)。这时粗层不是 Markov 的，多步预测会积累系统性偏差。Mori–Zwanzig 投影理论告诉我们：消除自由度一般会引入记忆核。v2 用结构闭包与有限阶记忆两种方式处理。</p>
+
+  <div class="mathbox"><div class="cap">结构闭包 · 残差分解</div>
+  \[ r(z)=(I-P_C)h_\phi(z)+C^{+}g_\theta(Cz,a)\quad\Longrightarrow\quad Cr(z)=g_\theta(y,a) \]
+  \[ y_{t+1}=K_cy_t+B_ca_t+g_\theta(y_t,a_t)+\xi_t \]
+  </div>
+
+  <div class="mathbox"><div class="cap">记忆闭包 · ARX(L)</div>
+  \[ y_{t+1}=K_cy_t+B_ca_t+\sum_{j=1}^{L}M_jy_{t-j}+\sum_{j=1}^{L}N_ja_{t-j}+\xi_t \]
+  </div>
+
+  <div class="prop"><span class="plabel">命题 3.2</span>
+    <div class="ptitle">闭包误差界</div>
+    <p>记 \(e_i=\Delta_C(K)z_i+Cr(z_i)-g_\theta(y_i,a_i)\)。则 \(\|y_t-\hat y_t\|\le\sum_{i=0}^{t-1}\|K_c\|^{t-1-i}\|e_i\|\)。若 \(\|K_c\|\le\rho\lt1\) 且 \(\|e_i\|\le e_{\max}\)，则 \(\|y_t-\hat y_t\|\le e_{\max}/(1-\rho)\)。</p>
+    <div class="proof"><b>证明</b> 展开 \(y_t-\hat y_t=\sum K_c^{t-1-i}e_i\)，取范数并用次乘性；几何级数求和。∎</div>
+  </div>
+
+  <div class="quote">
+    交换性保证不同尺度之间的算子一致性；闭包性保证粗层自身可以进行有效预测。两者不能混为一谈。
+    <span class="who">— ChatGPT 外部评审</span>
+  </div>
+
+  <h3>3.3 谱：只说能证明的</h3>
+  <div class="mathbox"><div class="cap">谱嵌套 / 谱隙比</div>
+  \[ \operatorname{spec}(K_c)\subseteq\operatorname{spec}(K),\qquad g(K)=\frac{\min|\operatorname{spec}(K)|}{\max|\operatorname{spec}(K)|} \]
+  </div>
+  <p>若 \(C\) 是谱投影，恰好丢掉模最大的快模，则 \(g(K_c)\ge g(K)\)。但这不是 RG 流的完整定义；评审明确要求不要把「谱隙比单调」直接等同于 RG。对非正规矩阵，特征值不能描述瞬态增长，必须同时报告数值横坐标 \(\omega(K)=\lambda_{\max}((K+K^T)/2)\) 与有限时间增长 \(\|K^t\|^{1/t}\)。</p>
+
+  <h3>3.4 真正的 RG：半群与固定点</h3>
+  <div class="mathbox"><div class="cap">重整化算子 / composition</div>
+  \[ R_s:K_s\mapsto K_{s+1}=C_{s+1|s}K_sC_{s+1|s}^{+},\qquad C_{s+2|s}=C_{s+2|s+1}C_{s+1|s} \]
+  \[ K_{s+2}=R_{s+1}(R_s(K_s)),\qquad K^{*}=R(K^{*}) \]
+  </div>
+  <p>固定点附近，保留的特征值是 <strong>relevant</strong> 方向，被丢掉的快模是 <strong>irrelevant</strong> 方向，无法被有限阶线性模型吸收的部分必须以 <strong>memory</strong> 项保留。RG 的可检验消融是：去掉迭代粗化、只保留单层 \(CK\approx K_cC\)，若性能几乎不变，则 RG 只是理论包装。</p>
+
+  <h3>3.5 学习目标与规划</h3>
+  <div class="mathbox"><div class="cap">损失</div>
+  \[ \mathcal L=\mathcal L_{\mathrm{pred}}+\lambda_{\mathrm{comm}}D_{\mathrm{comm}}^2+\lambda_{\mathrm{close}}D_{\mathrm{close}}^2+\lambda_{\mathrm{mem}}\mathcal L_{\mathrm{mem}}+\lambda_{\mathrm{spec}}\mathcal L_{\mathrm{spec}} \]
+  </div>
+  <div class="mathbox"><div class="cap">残差感知多尺度 MPC</div>
+  \[ \min_{a_{t:t+H-1}}\mathbb E\Big[\sum_{k=0}^{H-1}\ell(y_{t+k},a_{t+k})+\ell_f(y_{t+H})\Big],\qquad y_{k+1}=K_cy_k+B_ca_k+g_\theta(y_k,a_k) \]
+  </div>
+  <p>普通阶段用粗层线性 LQR 热启动 + \(g_\theta\) 的一阶修正；当预测方差超阈值或检测到接触/碰撞时，调用细层模型做局部校正。决策变量仍是 \(H\cdot m\)，与细层维数 \(d\) 无关；细层校正的调用次数是超参数，最坏情况退化为细层 MPC。</p>
+</section>
+
+<!-- ================= ARCH ================= -->
+<section id="arch">
+  <div class="sec-head"><div class="sec-num">04 / ARCHITECTURE</div><h2>架构：一条尺度链，两种失败模式</h2></div>
+  <p class="lede">细层保留非线性，粗层只拿线性骨架 + 粗层残差；交换缺陷与闭包误差分别度量。若闭包失败，接 ARX 记忆核；若规划遇到高不确定性，回退细层。</p>
+
+  <div class="arch">
+    <svg viewBox="0 0 1000 600" role="img" aria-label="RC-KWM v2 架构图">
+      <defs>
+        <marker id="a1" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b8402a"></path></marker>
+        <marker id="a2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#205c56"></path></marker>
+        <marker id="a3" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#a97c25"></path></marker>
+        <marker id="a4" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#6b675d"></path></marker>
+      </defs>
+      <rect x="0" y="0" width="1000" height="600" fill="none"></rect>
+      <!-- fine -->
+      <rect x="50" y="55" width="270" height="130" rx="6" fill="rgba(47,95,138,.05)" stroke="#2f5f8a" stroke-width="1.4"></rect>
+      <text x="185" y="86" text-anchor="middle" font-family="Noto Serif CJK SC, serif" font-size="19" font-weight="700" fill="#2f5f8a">细层 z ∈ ℝ^d</text>
+      <text x="185" y="112" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="13" fill="#3d3a32">z_{t+1} = K z_t + B a_t + r(z_t)</text>
+      <text x="185" y="136" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="12" fill="#6b675d">K 线性骨架 · r 非线性残差</text>
+      <text x="185" y="160" text-anchor="middle" font-family="Noto Sans Mono CJK SC, monospace" font-size="11" fill="#b8402a">D_comm = ‖CK − K_cC‖_F</text>
+      <!-- mid -->
+      <rect x="380" y="240" width="240" height="120" rx="6" fill="rgba(32,92,86,.055)" stroke="#205c56" stroke-width="1.4"></rect>
+      <text x="500" y="271" text-anchor="middle" font-family="Noto Serif CJK SC, serif" font-size="18" font-weight="700" fill="#205c56">中层 y_m = C₁z</text>
+      <text x="500" y="297" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="12.5" fill="#3d3a32">K_m = C₁ K C₁⁺,  B_m = C₁B</text>
+      <text x="500" y="321" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="12" fill="#6b675d">谱投影：spec(K_m) ⊆ spec(K)</text>
+      <text x="500" y="344" text-anchor="middle" font-family="Noto Sans Mono CJK SC, monospace" font-size="10.5" fill="#205c56">g(K_m) ≥ g(K)</text>
+      <!-- coarse -->
+      <rect x="715" y="415" width="250" height="150" rx="6" fill="rgba(184,64,42,.05)" stroke="#b8402a" stroke-width="1.4"></rect>
+      <text x="840" y="444" text-anchor="middle" font-family="Noto Serif CJK SC, serif" font-size="18" font-weight="700" fill="#b8402a">粗层 y_c = C₂y_m</text>
+      <text x="840" y="470" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="12" fill="#3d3a32">y_{t+1} = K_c y_t + B_c a_t</text>
+      <text x="840" y="492" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="12" fill="#3d3a32">+ g_θ(y_t, a_t) + ξ_t</text>
+      <text x="840" y="516" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="11.5" fill="#6b675d">g_θ：粗层可见残差 · ξ：不确定性</text>
+      <text x="840" y="542" text-anchor="middle" font-family="Noto Sans Mono CJK SC, monospace" font-size="10.5" fill="#b8402a">D_close = E‖Cr − g_θ‖²</text>
+      <!-- C arrows -->
+      <path d="M320,120 C360,150 360,250 380,300" fill="none" stroke="#b8402a" stroke-width="1.6" marker-end="url(#a1)"></path>
+      <text x="342" y="196" font-family="Noto Sans Mono CJK SC, monospace" font-size="12" fill="#b8402a">C₁</text>
+      <path d="M620,300 C670,330 690,430 715,490" fill="none" stroke="#b8402a" stroke-width="1.6" marker-end="url(#a1)"></path>
+      <text x="660" y="362" font-family="Noto Sans Mono CJK SC, monospace" font-size="12" fill="#b8402a">C₂</text>
+      <!-- derived operators dashed -->
+      <path d="M120,185 C120,230 300,250 380,285" fill="none" stroke="#6b675d" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a4)"></path>
+      <text x="210" y="207" font-family="Noto Sans Mono CJK SC, monospace" font-size="10.5" fill="#6b675d">K_m = C₁KC₁⁺</text>
+      <path d="M500,360 C500,395 700,415 790,415" fill="none" stroke="#6b675d" stroke-width="1.2" stroke-dasharray="5 4" marker-end="url(#a4)"></path>
+      <text x="545" y="382" font-family="Noto Sans Mono CJK SC, monospace" font-size="10.5" fill="#6b675d">K_c = C₂K_mC₂⁺</text>
+      <!-- residual decomposition -->
+      <rect x="50" y="430" width="270" height="80" rx="5" fill="#fbf8f1" stroke="#b9b0a0" stroke-width="1"></rect>
+      <text x="185" y="456" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="12.5" fill="#3d3a32">r(z) = (I−P_C) h(z) + C⁺ g_θ(y,a)</text>
+      <text x="185" y="480" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="11.5" fill="#6b675d">快子空间残差被积掉；慢子空间残差进粗层</text>
+      <rect x="360" y="430" width="150" height="34" rx="4" fill="rgba(184,64,42,.04)" stroke="#d8b3a7"></rect>
+      <text x="435" y="452" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="11.5" fill="#b8402a">ker C → 积掉</text>
+      <rect x="360" y="476" width="150" height="34" rx="4" fill="rgba(32,92,86,.05)" stroke="#a9c3bd"></rect>
+      <text x="435" y="498" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="11.5" fill="#205c56">row C → 保留</text>
+      <path d="M320,470 C335,470 345,447 360,447" fill="none" stroke="#b8402a" stroke-width="1.2" marker-end="url(#a1)"></path>
+      <path d="M320,486 C335,486 345,493 360,493" fill="none" stroke="#205c56" stroke-width="1.2" marker-end="url(#a2)"></path>
+      <!-- memory -->
+      <rect x="730" y="300" width="230" height="72" rx="5" fill="rgba(169,124,37,.05)" stroke="#a97c25" stroke-width="1.2"></rect>
+      <text x="845" y="326" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="13" fill="#a97c25">ARX(L) 记忆核</text>
+      <text x="845" y="349" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="11.5" fill="#3d3a32">Σ M_j y_{t−j} + Σ N_j a_{t−j}</text>
+      <path d="M840,372 L840,415" fill="none" stroke="#a97c25" stroke-width="1.3" marker-end="url(#a3)"></path>
+      <text x="853" y="405" font-family="Noto Sans Mono CJK SC, monospace" font-size="10" fill="#a97c25">closure fails</text>
+      <!-- MPC -->
+      <rect x="730" y="60" width="230" height="86" rx="5" fill="rgba(47,95,138,.05)" stroke="#2f5f8a" stroke-width="1.2"></rect>
+      <text x="845" y="86" text-anchor="middle" font-family="Noto Serif CJK SC, serif" font-size="15" font-weight="700" fill="#2f5f8a">残差感知 MPC</text>
+      <text x="845" y="108" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="11.5" fill="#3d3a32">LQR 热启动 + g_θ 修正</text>
+      <text x="845" y="128" text-anchor="middle" font-family="Noto Sans CJK SC, sans-serif" font-size="11" fill="#6b675d">高方差 → 细层局部校正</text>
+      <path d="M845,146 L845,300" fill="none" stroke="#2f5f8a" stroke-width="1.2" stroke-dasharray="4 4" marker-end="url(#a4)"></path>
+      <text x="853" y="230" font-family="Noto Sans Mono CJK SC, monospace" font-size="10" fill="#2f5f8a">plan</text>
+      <!-- action back -->
+      <path d="M730,100 C500,55 300,45 185,55" fill="none" stroke="#2f5f8a" stroke-width="1.4" marker-end="url(#a4)"></path>
+      <text x="470" y="50" font-family="Noto Sans Mono CJK SC, monospace" font-size="11" fill="#2f5f8a">a_t 反馈</text>
+      <!-- bottom -->
+      <text x="50" y="580" font-family="Noto Sans Mono CJK SC, monospace" font-size="11" fill="#6b675d">RG 流：K_{s+1} = R_s(K_s) = C_{s+1|s} K_s C_{s+1|s}⁺　·　固定点 K* = R(K*)</text>
+    </svg>
+  </div>
+  <div class="arch-cap"><span>细层保留非线性；粗层只拿线性骨架 + 粗层残差；记忆核兜底闭包失败。</span><span class="k">FIG. 1 — RC-KWM v2</span></div>
+  <div class="arch-hint">← 左右滑动查看完整架构图 →</div>
+</section>
+
+<!-- ================= PROTO ================= -->
+<section id="proto">
+  <div class="sec-head"><div class="sec-num">05 / PROTOTYPE</div><h2>原型：机制验证 + 决定性耦合扫描</h2></div>
+  <p class="lede">CPU only，numpy；不依赖 torch。v1 验证「导出优于独立拟合」；v2 验证「强耦合下硬交换失效，记忆核补救」。</p>
+
+  <h3>5.1 v1：导出粗层 vs 独立拟合</h3>
+  <div class="figure">
+    <img src="assets/figures/rckwm_figures.png" alt="v1 四联图：长时程 MSE、粗数据效率、谱嵌套、规划代价">
+    <div class="cap">图 2 — A 长时程预测；B 粗数据效率（独立拟合随 M 增加仍追不上零粗数据的导出模型）；C 谱嵌套；D 规划代价。数据：`results/results.json`。</div>
+  </div>
+
+  <div class="table-wrap result-table">
+    <table>
+      <thead><tr><th>实验</th><th>设置</th><th>结果</th><th>结论</th></tr></thead>
+      <tbody>
+        <tr><td>A 长时程</td><td>细数据 120×80；粗数据 3×25</td><td class="num">导出 0.0175 · 独立 0.1192</td><td class="win">6.8× 优势</td></tr>
+        <tr><td>A2 粗数据扫描</td><td>M = 2/4/8/16/32</td><td class="num">独立 0.119 / 0.062 / 0.037 / 0.033 / 0.027</td><td>全部差于导出 0.0175</td></tr>
+        <tr><td>B 交换/谱</td><td>C 为坐标投影</td><td class="num">缺陷 0 · 嵌套距离 0 · g = 0.501/0.931/0.998</td><td class="win">构造满足 A1</td></tr>
+        <tr><td>C 闭包</td><td>快残差 vs 慢泄漏</td><td class="num">60 步 0.00514 vs 0.00860</td><td>残差漏到慢坐标即失效</td></tr>
+        <tr><td>D 规划</td><td>5 seed LQR</td><td class="num">闭环保 8.90 vs 9.04；开环 12.04 vs 12.17</td><td class="win">导出更便宜</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-cap">表 2 — v1 合成系统：12 维三尺度线性系统 + 快子空间二次残差；10 项断言全 PASS。</div>
+
+  <h3>5.2 v2：慢快耦合扫描（回应评审）</h3>
+  <div class="figure">
+    <img src="assets/figures/v2_figures.png" alt="v2 耦合扫描：交换缺陷随 α 增长，记忆核在高耦合下压低误差">
+    <div class="cap">图 3 — 左：真值交换缺陷随耦合 α 线性增长；右：200 步粗层 MSE。α=0 时 v1 精确；α=1 时 v1 误差 0.0863，ARX(6) 记忆核降到 0.0294（约 1/3），但仍高于细层 oracle 0.0067。数据：`results/v2_results.json`。</div>
+  </div>
+
+  <div class="table-wrap result-table">
+    <table>
+      <thead><tr><th>α</th><th>真值 D_comm</th><th>v1 硬交换</th><th>独立粗 DMD</th><th>v2 ARX(6)</th><th>细层 oracle</th></tr></thead>
+      <tbody>
+        <tr><td>0.00</td><td class="num">0</td><td class="num win">0.0018</td><td class="num">0.0053</td><td class="num">0.0051</td><td class="num">0.0018</td></tr>
+        <tr><td>0.10</td><td class="num">0.17</td><td class="num">0.0028</td><td class="num">0.0070</td><td class="num">0.0059</td><td class="num">0.0018</td></tr>
+        <tr><td>0.25</td><td class="num">0.43</td><td class="num">0.0074</td><td class="num">0.0157</td><td class="num">0.0079</td><td class="num">0.0020</td></tr>
+        <tr><td>0.50</td><td class="num">0.85</td><td class="num">0.0233</td><td class="num">0.0405</td><td class="num win">0.0130</td><td class="num">0.0029</td></tr>
+        <tr><td>0.75</td><td class="num">1.28</td><td class="num">0.0496</td><td class="num">0.0840</td><td class="num win">0.0202</td><td class="num">0.0045</td></tr>
+        <tr><td>1.00</td><td class="num">1.70</td><td class="num">0.0863</td><td class="num">0.2643</td><td class="num win">0.0294</td><td class="num">0.0067</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-cap">表 3 — 9 维慢快系统（3 慢 + 6 快）；C 只保留慢坐标；200 步开环 MSE；5 项断言全 PASS。</div>
+
+  <h3>5.3 断言清单</h3>
+  <div class="checks">
+    <div class="check"><span class="ok">PASS</span><span class="n">交换残差 &lt; 1e-9（v1 构造）</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">谱嵌套距离 &lt; 1e-9</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">ρ(K_c) ≤ 1</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">谱隙比随尺度单调不减</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">导出在 h=100 优于独立</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">导出在 h=200 优于独立</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">快残差 60 步粗层误差 &lt; 1e-2</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">慢泄漏使粗层误差上升</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">规划闭环保代价更低</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">规划开环代价更低</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">α=0 真值交换缺陷为 0</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">真值交换缺陷随 α 增长</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">v1 在高耦合下退化</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">ARX 在 α=1 优于 v1</span></div>
+    <div class="check"><span class="ok">PASS</span><span class="n">ARX 把 v1 误差压到一半以下</span></div>
+  </div>
+  <div class="bar-note">复现：<code>PYTHONPATH=…/.venv-libs python3 proto/rckwm_proto.py</code>；<code>python3 proto/rckwm_v2_proto.py</code>。断言不过则退出码 1。</div>
+</section>
+
+<!-- ================= LIMITS ================= -->
+<section id="limits">
+  <div class="sec-head"><div class="sec-num">06 / BOUNDARY</div><h2>适用边界：两个假设，一个警告</h2></div>
+  <p class="lede">这不是一个「任何世界模型都能套」的模块。它的收益来自尺度分离；它的失效也来自尺度分离被破坏。</p>
+
+  <div class="grid-2">
+    <div class="card accent"><span class="tag">A1</span><h4>不变商空间是硬条件</h4><p>真实系统若快慢耦合强（接触、摩擦、柔性形变、执行器延迟），Δ<sub>C</sub> 会变大，粗层线性骨架失效。v2 不再宣称无条件交换，而是把 D<sub>comm</sub> 当诊断量；D<sub>comm</sub> 大就必须上记忆核或放弃粗层规划。</p></div>
+    <div class="card teal"><span class="tag">A2</span><h4>Markov 闭包是硬条件</h4><p>C r(z) 必须能由 (y,a) 解释。若不能，粗层不是 Markov，多步预测会积累偏差。结构闭包参数化能保证代数闭包，但不能保证「被消除的自由度对未来没有记忆」；记忆核阶数 L 决定模型容量与 MPC 状态维数。</p></div>
+    <div class="card gold"><span class="tag">WARNING</span><h4>非正规矩阵</h4><p>特征值与谱隙不能描述瞬态增长。对非正规 K，必须报告数值横坐标 ω(K) 与有限时间增长 ‖K<sup>t</sup>‖<sup>1/t</sup>；长时程误差增长比谱半径更有实际意义。</p></div>
+    <div class="card"><span class="tag">SCOPE</span><h4>合成实验只证明机制</h4><p>v1/v2 都是人工构造系统。真实任务需要 MuJoCo / ManiSkill 对照；评审要求相同原始数据预算、相同模型容量的公平比较，否则 6.8× 可能来自数据共享或降维，而不是 RG 结构。</p></div>
+  </div>
+
+  <div class="quote">
+    最值得保留的不是谱隙约束，而是跨尺度动力学算子一致性；最值得新增的不是 β 函数，而是粗粒化导致的非 Markov 性建模。
+    <span class="who">— ChatGPT 外部评审，最终裁决</span>
+  </div>
+</section>
+
+<!-- ================= REVIEW ================= -->
+<section id="review">
+  <div class="sec-head"><div class="sec-num">07 / REVIEW</div><h2>外部评审：先被否掉，再改对</h2></div>
+  <p class="lede">按铁律，创新设计必须与 ChatGPT 对齐。第一轮评审直接判 v1「不建议投稿」，并给出两个致命问题；v2 的修改逐条落在设计文档与原型里。全文 12,908 字符已归档，下面是摘要与原文。</p>
+
+  <div class="review-head">
+    <div class="review-card">
+      <div class="k">VERDICT · v1</div>
+      <div class="score">不通过 <small>/ 不建议投稿</small></div>
+      <ul>
+        <li>数学正确性：P1 对任意 C 不成立</li>
+        <li>动力系统：缺少粗化后的 Markov 闭包</li>
+        <li>RG：残差惩罚不是真正的 RG</li>
+        <li>新颖性：尚未建立，容易被看作结构组合</li>
+      </ul>
+    </div>
+    <div class="review-card">
+      <div class="k">VERDICT · v2</div>
+      <div class="score">值得实验 <small>/ 有潜力</small></div>
+      <ul>
+        <li>保留 Koopman 骨架与多尺度潜变量</li>
+        <li>交换改成充要条件 + 可测缺陷</li>
+        <li>闭包单独建模，记忆核兜底</li>
+        <li>RG 改成半群 + 固定点 + 消融</li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>评审指出的 7 个致命缺陷（按严重程度）</h3>
+  <ol>
+    <li><strong>P1 数学错误</strong>：任意粗化映射不保证算子交换；正确条件是 K ker(C) ⊆ ker(C)。</li>
+    <li><strong>粗化后的非 Markov 性</strong>：被消除的快变量可能通过记忆效应影响未来；Mori–Zwanzig 记忆核没有被处理。</li>
+    <li><strong>RG 闭包缺少理论内容</strong>：残差惩罚不能自动产生 RG；需要半群、composition、固定点。</li>
+    <li><strong>谱隙单调与 β 函数定义混淆</strong>：ρ(K) 是谱半径，不能写 ρ(K_c) ⊆ ρ(K)；谱隙比不是 RG 流的充分定义。</li>
+    <li><strong>粗层线性规划丢失动作曲率</strong>：细层保留非线性不能自动保护粗层规划；需要 residual-aware MPC。</li>
+    <li><strong>样本效率与复杂度命题缺少成立条件</strong>：P4 只是估计量方差论证，不是 PAC 界。</li>
+    <li><strong>实验无法区分方法贡献与合成先验</strong>：需要相同数据预算、相同模型容量的公平对照。</li>
+  </ol>
+
+  <h3>v2 已落地的修改</h3>
+  <div class="grid-2">
+    <div class="card accent"><span class="tag">FIX 01</span><h4>交换：从无条件到充要条件</h4><p>命题 2.1 给出 CK = K_cC ⇔ K ker(C) ⊆ ker(C)；D<sub>comm</sub> 显式度量。v2 原型在 α=0 时缺陷为 0，α=1 时升到 1.70。</p></div>
+    <div class="card teal"><span class="tag">FIX 02</span><h4>闭包：结构闭包 + 记忆核</h4><p>r(z) = (I−P<sub>C</sub>)h(z) + C<sup>+</sup>g<sub>θ</sub>(y,a) 保证代数闭包；闭包失败时启用 ARX(L)。α=1 时 ARX 把 v1 误差从 0.0863 压到 0.0294。</p></div>
+    <div class="card gold"><span class="tag">FIX 03</span><h4>RG：半群与固定点</h4><p>R<sub>s</sub>(K<sub>s</sub>) = C<sub>s+1|s</sub>K<sub>s</sub>C<sub>s+1|s</sub><sup>+</sup>；composition 与固定点 K*；relevant/irrelevant/memory 三分。可检验消融：去掉迭代粗化看性能是否不变。</p></div>
+    <div class="card"><span class="tag">FIX 04</span><h4>删掉不诚实的东西</h4><p>首版删除 MSA 引导（与核心理论无直接联系）；P4 从定理降为实验假设；β 函数只作诊断量；线性 MPC 降为基线；新增 residual-aware MPC 与细层回退。</p></div>
+  </div>
+
+  <details class="review-full">
+    <summary>展开 ChatGPT 评审全文（12,908 字符）</summary>
+    <pre id="review-text"># ChatGPT 外部评审全文（RC-KWM v1）
+
+- 评审时间：2026-11-30 03:27–03:45 UTC（浏览器 headful Chromium + ChatGPT 免费版）
+- 提问文件：`research/chatgpt-review-question.md`（2,931 字符；首次发送时被换行拆成两条，已重发完整版）
+- 取回方式：DOM 抽取（`main` 外的会话容器，26,173 字符）；API 映射只返回前 3,219 字符
+- 说明：评审针对 v1（固定 C + 硬交换 + 残差惩罚）。其核心批评已写入 `notes/rc-kwm-design.md` v2：
+  P1 改为充要条件；新增 Markov 闭包/记忆核；RG 改为可学习半群与固定点；MSA 从首版删除。
+
+---
+
+RC-KWM 严格评审：数学正确性、动力系统闭包与论文发表价值
+
+一、总体结论当前版本不建议直接进入真实机器人实验，更不建议以现有理论包装投稿 NeurIPS/ICML。问题不在于 Koopman、RG、多尺度控制这三个方向不能结合，而在于：你目前定义的硬交换关系，在一般情况下并不成立；即使交换关系成立，也没有证明粗粒化动力学具有足够的 Markov 闭包性。这是两个不同层次的问题：代数问题：粗化映射 C 是否真的能诱导出一个与细层动力学交换的粗层算子？动力学问题：即使存在这个粗层算子，粗变量 yt=Czt 是否包含预测未来所需的全部信息？第二个问题比第一个更严重。我给出当前设计的审稿判断：维度判断原因数学正确性不通过P1 对任意 C 不成立动力系统理论不充分缺少粗粒化后的 Markov 闭包条件RG 理论不通过目前主要是残差正则化，不是真正的 RGKoopman 建模有条件成立依赖不变子空间和动力学闭包多尺度控制有研究价值需要处理尺度间的信息损失样本效率证据不足合成数据结果不能建立一般性结论实验可信度很弱只有人工构造的 12 维系统新颖性尚未建立跨尺度交换本身还不是充分的算法贡献最致命的缺陷排序：P1 的数学错误：任意粗化映射不保证算子交换。粗粒化后的非 Markov 性：被消除的变量可能通过记忆效应影响未来。RG 闭包缺少理论内容：残差惩罚不能自动产生 RG。谱隙单调性与 β 函数定义混淆。粗层线性规划可能丢失动作与状态之间的非线性交互。样本效率和复杂度命题缺少成立条件。现有实验无法区分方法贡献与合成系统构造带来的先验优势。下面逐项展开。
+
+二、最致命的数学问题：P1 不成立这是我认为必须首先修正的地方。你的定义：Kc=CKC+其中：C∈Rdc×d且 C 满行秩。你声称：CK=KcC代入定义：KcC=CKC+C注意：C+C=P这里的 P 是投影到 C 的行空间上的正交投影矩阵。因此：KcC=CKP而不是：CK两者相等需要：CK(I−P)=0也就是：CK(I−C+C)=0这才是正确的交换条件。2.1 这个条件意味着什么？考虑：y=Cz如果两个细层状态满足：Cz1=Cz2那么它们在粗层看来是同一个状态。要想让粗层动力学定义良好，就必须保证：CKz1=CKz2否则，同一个粗状态会因为其背后的细状态不同而产生不同的粗状态转移。因此，真正需要的是：z1−z2∈ker(C)推出：K(z1−z2)∈ker(C)即：Kker(C)⊆ker(C)这叫做 ker(C) 关于 K 的不变性。这才是粗粒化动力学能够成立的核心条件。你的原始 P1 把这个关键条件遗漏了。2.2 修正后的 P1P1&#x27;：精确粗粒化算子存在性设 C 满行秩，定义：P=C+C若：Kker(C)⊆ker(C)等价地：CK(I−P)=0则存在唯一的线性算子：Kc=CKC+满足：CK=KcC对于带动作系统，还需要：CB=Bc这里 Bc=CB。这个命题成立。但请注意：它不是任意粗化映射都成立，而是粗化映射必须对应动力学不变的商空间。这会直接影响你的算法设计。
+
+三、第二个致命问题：粗粒化不等于 Markov 闭包这是动力系统理论家会重点追问的问题。你的细层动力学：zt+1=Kzt+Bat+r(zt)粗变量：yt=Czt那么：yt+1=CKzt+CBat+Cr(zt)假设已经满足交换条件：CK=KcC那么：yt+1=Kcyt+Bcat+Cr(zt)问题出现了。右侧仍然依赖：zt而不只是：yt也就是说，粗层动力学实际上仍然依赖被消除的细层信息。你希望：yt+1=Kcyt+Bcat但真实情况是：yt+1=Kcyt+Bcat+ϵt其中：ϵt=Cr(zt)如果：ϵt=0那么粗层系统就不是精确的确定性线性系统。更重要的是，即使：E[ϵt]≈0也不意味着：E[ϵt+1∣yt,at]≈0因为被消除的快变量可能具有时间相关性。这意味着：当前粗状态不能完全预测下一步。下一步误差可能与过去的快变量相关。多步预测可能持续积累偏差。MPC 可能对未来状态产生系统性误判。3.1 这里存在一个更深层的问题：Mori-Zwanzig 记忆效应粗粒化动力学中有一个非常重要的理论：Mori-Zwanzig 投影理论。它揭示了一个事实：当你消除系统中的自由度时，通常会引入记忆项和依赖历史的噪声项。粗粒化后的动力学一般不再是：yt+1=f(yt,at)而可能具有如下形式：yt+1=f(yt,at)+j=0∑tMj(yt−j,at−j)+ξt其中：Mj：记忆核。ξt：未解析自由度带来的残差。f：粗层的即时动力学。这正是 RC-KWM 目前没有解决的问题。你的残差正则化：Lres=E[∥Cr(z)∥2]只是在压低即时残差。它没有证明：Coarse Dynamics is Markovian也没有处理记忆核。我的判断R1 是高严重程度风险。但真正的问题不只是 Cr 是否足够小，而是：被消除的自由度是否能够通过当前粗状态充分预测，还是必须保留一部分历史信息？真实机器人系统中的接触、摩擦、柔性形变、执行器延迟，都会让这个问题变得突出。如果忽略这一点，粗层 MPC 可能在仿真中有效，在真实机器人上出现明显失效。
+
+四、P1–P5 逐条数学审查先给结论：命题原始判断审稿结论P1 精确交换任意 C错误，必须增加不变子空间条件P2 粗层误差界大致成立形式不严谨，需要重新定义误差递推P3 谱嵌套交换即可部分成立，谱隙单调需要额外限定P4 样本效率方差与数据量关系不是一般性定理，建议删除P5 规划复杂度与 d 无关部分成立，但复杂度表达错误4.1 P2：粗层误差界你给出的形式：∥yt−y^t∥≤∥C∥∥zt−z^t∥+i&lt;t∑∥C∥∥r(zi)∥∥K∥t−1−i存在几个问题：没有明确 y^t 的预测模型。没有考虑粗层算子 Kc。没有区分真实残差和模型估计误差。没有考虑动作输入误差。使用 ∥K∥ 作为增长因子可能过于保守，也可能掩盖非正规矩阵的瞬态放大。建议直接从粗层误差递推开始。定义：yt+1=Kcyt+Bcat+ϵt其中：ϵt=Cr(zt)预测模型：y^t+1=K^cy^t+B^cat定义：et=yt−y^t则：et+1=Kcet+(Kc−K^c)y^t+(Bc−B^c)at+ϵt如果模型参数完全准确：K^c=Kc,B^c=Bc那么：et+1=Kcet+ϵt展开：et=Kcte0+i=0∑t−1Kct−1−iϵi因此：∥et∥≤∥Kct∥∥e0∥+i=0∑t−1∥Kct−1−i∥∥Cr(zi)∥这才是正确的粗层误差界。如果考虑估计误差，还要加入：i=0∑t−1∥Kct−1−i∥(∥ΔKc∥∥y^i∥+∥ΔBc∥∥ai∥)一个特别重要的补充不能直接用：ρ(Kc)&lt;1就断言误差快速衰减。因为非正规矩阵可能存在：∥Kct∥≫1即使：ρ(Kc)&lt;1也可能产生显著的瞬态放大。建议你的理论中同时考虑：谱半径。算子范数。特征向量条件数。有限时间增长率。对于长时程世界模型，有限时间误差增长比单独的谱半径更有实际意义。4.2 P3：谱嵌套与谱隙单调这里有两个不同命题，不应该混在一起。首先，你写的：ρ(Kc)⊆ρ(K)记号不正确。ρ(K) 通常表示谱半径，是一个数。应该写：spec(Kc)⊆spec(K)如果粗化空间确实对应一个 K-不变的商空间，那么这个结论成立。原因是：在适当的基下，K 可以写成分块上三角形式：K=[K110K12K22]粗层算子对应其中一个对角块，因此：spec(K)=spec(K11)∪spec(K22)所以：spec(Kc)⊆spec(K)但这要求真正的不变子空间条件，而不是仅仅定义：Kc=CKC+关于谱隙比你定义：g(K)=maxi∣λi∣mini∣λi∣如果粗层谱是细层谱的非空子集，并且所有尺度使用相同的谱定义，那么：g(Kc)≥g(K)这个结论成立。但是有三个限制：零特征值需要单独处理。如果粗层不满足谱嵌套，结论不成立。这个谱隙比不是动力学时间尺度分离的充分指标。尤其是第三点。对于非正规矩阵，特征值并不能完整描述瞬态动力学。我建议增加：GT(K)=1≤t≤Tmax∥Kt∥以及有限时间衰减率：γT(K)=−T1log∥KT∥这些指标至少能补充谱分析的不足。关于 β 函数你定义：βs=dlogΛsdlogρs≥0这个定义目前没有理论支撑。谱隙比单调不意味着谱半径随尺度单调。两者是不同的量。如果你真正想建立 RG 理论，应该先定义尺度变换：ℓ=logΛ再定义尺度相关动力学算子：K(ℓ)然后：βK(ℓ)=dℓdK(ℓ)或者对参数化模型：K(ℓ)=K(θ(ℓ))定义：βθ=dℓdθ这比直接给谱半径定义一个 β 函数更加合理。4.3 P4：样本效率你的论证：Var(K^c)∝NcTc1存在问题。这个关系只有在特定估计条件下才能成立，例如：数据具有适当的独立性或混合性。回归设计矩阵满足良好的条件数。噪声具有有限方差。模型设定正确。参数可辨识。即使满足这些条件，估计方差也不只是数据量的函数，还依赖状态激励和协方差矩阵。更重要的是：由细层导出粗层，并不意味着粗层预测误差一定小于独立估计。细层模型可能存在偏差。粗化过程也可能丢失关键动力学。独立粗层模型虽然方差更大，却可能通过拟合粗层真实动力学减少模型偏差。因此需要考虑 bias-variance tradeoff。我建议：删除 P4 的理论命题，保留样本效率作为实验假设。论文中改为：Cross-scale parameter sharing can improve data efficiency when the fine-scale model is identifiable and the coarse dynamics are approximately closed under the chosen projection.然后通过数据量扫描验证。不要宣称一般性的方差优势。4.4 P5：规划复杂度你声称：O(Hm2dc)这个复杂度不够准确。首先，MPC 决策变量确实可以只有：Hm这是一个有价值的性质。但优化复杂度不等于变量数量。对于稠密 QP，决策变量为 Hm 时，直接求解的典型线性代数复杂度可能达到：O((Hm)3)具体取决于求解器和问题结构。如果使用稀疏结构，复杂度又不同。其次，构建状态预测矩阵仍然需要：Kc∈Rdc×dcBc∈Rdc×m因此状态传播、代价函数构造、Riccati 递推都可能依赖 dc。LQR 的 Riccati 方程也不是简单地解析求出一个增益矩阵。需要求解离散代数 Riccati 方程：P=Q+Kc⊤PKc−Kc⊤PBc(R+Bc⊤PBc)−1Bc⊤PKc再计算：L=(R+Bc⊤PBc)−1Bc⊤PKc这里 L 是反馈增益。修正后的 P5可以这样表述：RC-KWM 的 MPC 优化变量维度由 Hm 决定，而不直接随细层状态维度 d 增长；但模型构造、状态传播及优化求解的总计算量仍依赖 dc、H、m 和求解器结构。这是可以 defend 的。
+
+五、RG 闭包：目前确实只是残差惩罚我认为这是当前设计的第二个理论贡献缺口。你现在的：Lres=E[∥Cr(z)∥2]本质上是：投影残差正则化。它可以帮助模型减少粗层预测误差，但并没有建立真正的重整化群结构。原因在于，RG 至少应该包含三个核心元素：尺度变换。尺度变换下的算子或模型参数流。固定点或尺度不变结构。你目前只有一个固定的 C。没有真正定义尺度流。5.1 第一项修改：从单个 C 变成粗化半群现在：y=Cz建议扩展为：z(0)→z(1)→z(2)→⋯定义：Cs+1,s:Zs→Zs+1并要求：Cs+2,s=Cs+2,s+1Cs+1,s这就是跨尺度组合一致性。它比简单地训练两个池化映射有更明确的数学意义。例如：z(1)=C1,0z(0)z(2)=C2,1z(1)那么：z(2)=C2,1C1,0z(0)不能允许直接粗化与逐级粗化产生完全不同的结果。5.2 第二项修改：引入算子重整化变换定义：Ks+1=Cs+1,sKsPs,s+1其中：Ps,s+1是从粗层到细层的提升算子。要求：Cs+1,sPs,s+1=I但这只是一个 Galerkin 型粗化构造。还需要定义交换缺陷：Ds=Cs+1,sKs−Ks+1Cs+1,s优化：Lcomm=s∑∥Ds∥F2这样你才真正开始约束跨尺度动力学一致性。注意：Ds=0仍然需要额外的不变子空间条件，不能仅凭定义保证。5.3 第三项修改：引入 RG fixed point真正有意思的是研究：Ks+1=R(Ks)其中：R表示一次重整化变换。如果存在：K∗=R(K∗)那么：K∗就是重整化固定点。可以进一步研究：Rn(K)→K∗这意味着系统经过多次粗化之后，是否逐渐呈现某种尺度不变动力学。如果你能发现：不同初始模型收敛到相同或相近的动力学结构。某些动力学模式在粗化过程中保留。某些模式逐渐消失。粗化算子存在稳定的不动点。这才有可能形成真正的 RG 理论贡献。5.4 我建议增加的关键变量：记忆核这里我会进一步增加一个设计。既然粗化会引入记忆效应，那么不要强行要求所有粗层都服从：yt+1=Kcyt+Bcat可以改成：yt+1=Kcyt+Bcat+j=1∑JMjyt−j+ξt其中：Mj∈Rdc×dc是有限阶记忆核。再定义：Lmemory=j=1∑Jαj∥Mj∥F2这个设计有两个优点：不需要假设被消除的动力学完全没有影响。可以通过记忆核强度衡量粗化后的非 Markov 性。进一步可以让：J=J(s)随粗化尺度变化。这会产生一个很值得研究的问题：粗化尺度越大，预测未来所需的有效记忆长度是否越长？这比单纯压低残差更接近 RG 与动力系统的结合。不过要注意：有限阶记忆只是对 Mori-Zwanzig 记忆核的近似，仍然需要通过实验验证截断误差。
+
+六、R1–R6 风险逐条判断风险严重程度判断R1：残差不能被 C 压掉极高粗层闭包可能根本不成立R2：学习 C 破坏谱嵌套高需要不变子空间参数化R3：合成实验缺少说服力极高当前没有真实任务证据R4：Koopman 负结果高粗层线性依然可能损失关键非线性R5：P4 不是 PAC 界中删除理论承诺，保留实验R6：创新性不足极高目前容易被认为是结构约束与残差正则的组合
+6.1 R1：是否足以导致真实机器人失效？是。尤其是以下情况：接触动力学。摩擦切换。机械臂柔性形变。非刚性物体交互。执行器延迟。视觉遮挡导致的状态不可观测。这些系统可能具有显著的快慢变量耦合。例如：z=[xslowxfast]假设：xslow,t+1=Axslow,t+Dxfast,txfast,t+1=Fxfast,t粗化时只保留：yt=xslow,t那么：yt+1=Ayt+Dxfast,t只要：D=0粗层就不闭合。即使 F 的特征值很小，快变量也可能通过 D 对慢变量产生重要影响。不能把快变量变化快，直接等同于快变量可以被忽略。这是一个很重要的动力系统概念。
+6.2 R2：如何学习 C，同时保证交换性？有三条路线。路线 A：先学习 K，再学习不变子空间求解：Cmin∥CK−KcC∥F2满足：CC⊤=I但这里 Kc 也需要联合优化。更直接的形式：C,Kcmin∥CK−KcC∥F2+λLtask这样学习出来的 C 会倾向于满足交换条件。缺点：只是近似交换，不能保证精确不变性。路线 B：基于谱子空间构造 C如果 K 可对角化：K=VΛV−1可以选择对应一组特征值的左特征向量构造 C。更一般地，可以使用 Schur 分解构造不变子空间。这样能够获得严格的谱结构约束。缺点是：特征值接近时子空间不稳定。非正规矩阵可能具有严重的条件数问题。学习过程不够灵活。非线性动力学下需要局部或状态依赖的处理。路线 C：学习受约束的粗化与提升算子联合学习：Cθ,Pϕ,Kc其中：CθPϕ=I再约束：CθK≈KcCθ这是我最推荐的工程路线。但必须区分：代数约束。训练损失。理论保证。不能因为交换损失很小，就宣称获得了精确交换。
+6.3 R3：最小实验应该做到什么程度？当前 12 维合成实验只证明：在你人为构造的系统中，利用正确的投影结构可以获得更好的粗层预测。它没有证明：RC-KWM 能够从真实观测数据中发现有效的跨尺度动力学结构。审稿人一定会问：为什么你的 C 能够找到正确的慢变量？换一个随机 C，结果如何？真实系统是否存在这种不变子空间？如果存在记忆效应，模型还能否工作？性能提升究竟来自 RG，还是来自减少了粗层参数？因此实验必须有结构。
+6.4 R4：与 Koopman 负结果的边界你的设计确实比全局强制线性更合理。因为：zt+1=Kzt+Bat+r(zt)保留了细层非线性。但是，粗层 MPC 仍然使用线性动力学。假设真实系统：xt+1=f(xt,at)其中动作和状态之间存在强非线性交互：f(x,a)=Ax+Ba+αx2a粗化之后：yt+1=Kcyt+Bcat+ϵt如果：αx2a不能被有效地吸收到粗层模型中，那么规划器依然会产生系统性偏差。特别是接触、抓取、碰撞等任务。因此，细层保留非线性并不能自动保护粗层规划。我的建议：引入动作条件化的粗层残差：yt+1=Kcyt+Bcat+gθ(yt,at)其中 gθ 是受限非线性校正项。再比较：纯线性粗层。线性粗层 + 状态残差。线性粗层 + 状态动作残差。完整非线性粗层。这样才能正面回应 Koopman 结构无益的负结果。
+6.5 R5：P4 是否删除？是。建议删除 P4 作为理论命题。保留：Data Efficiency作为核心实验指标。可以研究：MSE(N)比较不同模型在不同训练数据量下的预测性能。如果 RG 模型在低数据量下显著占优，而在高数据量下逐渐接近独立拟合模型，这个结果本身就很有价值。但不要提前将其包装成 PAC 保证。
+6.6 R6：创新性是否足够？我认为目前不够。你提出的三个组件分别是：Koopman 线性潜在动力学。多尺度粗化。跨尺度交换正则。这些思想单独来看都不是新的。真正可能形成创新的地方是：粗化映射与动力学算子之间的结构性约束，能否在存在非线性残差和信息损失时，仍然保持可验证的跨尺度预测一致性？但目前你没有回答这个问题。尤其是：CK−KcC≈0本身可以被理解为一种 intertwining relation（算子交织关系）。审稿人可能会追问：这与已有 Koopman intertwining operator 有什么区别？与 invariant subspace model reduction 有什么区别？与 Petrov-Galerkin projection 有什么区别？与 multilevel model reduction 有什么区别？RG 在这里到底提供了什么额外的理论或算法？你必须回答这些问题。仅仅把 RG 和 Koopman 放在同一个算法名字里，不构成方法创新。
+
+七、最小可信实验集：具体到论文实验设计我建议不要一开始就做大规模机器人实验。应该建立三个层次的证据链。
+7.1 第一层：可控动力系统实验目的：验证交换性、粗粒化误差和记忆效应。建议使用以下系统：环境动力学特点主要验证目标Linear Slow-Fast严格快慢分离精确交换Coupled Oscillator快慢变量耦合粗化误差Lorenz-63混沌动力学长时程误差Double Pendulum强非线性非线性残差Impact Oscillator非光滑动力学模型闭包失效其中最重要的是 Impact Oscillator。因为它能直接检验你的线性粗层模型在动力学切换时是否失效。实验指标不能只报告 MSE。至少需要：指标含义1-step MSE单步预测误差10/50/100-step MSE多步误差Rollout Stability长时程稳定性Commute Error跨尺度交换误差Closure Error粗层闭包误差Memory Dependence历史信息对预测的贡献Spectral Error谱结构偏差Control Cost控制表现特别需要：Ecommute=∥CK∥F+ε∥CK−KcC∥F以及：Eclosure=E[∥yt+1−f^c(yt,at)∥2]这两个指标必须分别报告。不能用交换误差代替闭包误差。
+7.2 第二层：机器人控制实验我建议选择：MuJoCo。ManiSkill。这两个环境足以形成一个可信的初步实验体系。1111 张图像具体任务：环境任务验证重点MuJoCoHalfCheetah连续动力学MuJoCoWalker2d多关节耦合MuJoCoHumanoid高维复杂控制ManiSkillPickCube接触动力学ManiSkillPegInsertionSide精密接触与误差积累其中最重要的是：Humanoid + Peg Insertion。原因：Humanoid 能够检验高维状态压缩和多关节耦合。Peg Insertion 能够检验非线性接触与粗层闭包。如果你的方法只在 HalfCheetah 上有效，我不会认为它已经证明了多尺度 Koopman 世界模型的价值。必须比较的基线至少包括：Standard RSSM World Model。Standard Koopman World Model。Hierarchical Koopman Model。Linear Latent MPC。Nonlinear Latent MPC。RC-KWM。RC-KWM without RG。RC-KWM with independent coarse fitting。其中第 7、8 项是最重要的消融。如果 RC-KWM 和 RC-KWM without RG 没有明显区别，你的 RG 贡献就没有成立。控制指标不要只报告平均回报。还要报告：Task Success Rate。Episode Return。MPC Planning Time。Action Inference Latency。Long-horizon Prediction Error。Constraint Violation。Robustness under Dynamics Shift。尤其要增加动力学分布外测试：例如训练时使用正常摩擦系数，测试时改变摩擦系数、质量、接触刚度。这可以检验跨尺度动力学结构是否真正具有泛化能力。
+7.3 第三层：数据效率实验这是你目前最有希望形成论文亮点的地方。设计：N∈{10,25,50,100,250,500,1000}代表训练轨迹数量。对比：独立训练细层和粗层。细层导出粗层。交换约束训练。RG 多尺度迭代训练。带记忆核的 RC-KWM。所有模型使用：相同的观测数据。相同的训练轨迹。相同的预测时域。尽可能一致的参数预算。相同的超参数搜索预算。报告：MSE(N)SuccessRate(N)ControlCost(N)并使用至少 5 个随机种子，最好 10 个。特别重要：控制数据预算和模型容量你现在的合成实验中：RG 导出模型使用细层数据，独立 DMD 使用少量粗层数据。这并不是一个完全公平的比较。你应该增加两个实验：实验 A：相同原始数据预算所有模型都只能使用同样的原始轨迹。实验 B：相同模型容量RG 模型与独立模型使用相同的参数量，尽可能控制计算量。否则审稿人会认为：提升来自数据共享或参数减少，而不是 RG 结构。
+
+八、我会怎样重构 RC-KWM如果目标是 NeurIPS/ICML，我不会继续沿着当前设计小修小补。我会进行三项核心修改。这三项修改决定论文能否从一个结构组合方案，变成一个真正有理论和实验贡献的算法。
+
+修改一：从硬交换改成带闭包误差的跨尺度动力学理论保留：CK≈KcC但不再把它当成唯一核心。增加：Dcommute=CK−KcC以及：Dclosure=Cr(z)分别约束。整体损失：L=Lprediction+λ1∥Dcommute∥F2+λ2E[∥Cr(z)∥2]进一步增加：Lmemory用来处理粗化后的记忆效应。这里有一个非常重要的思想：交换性保证不同尺度之间的算子一致性；闭包性保证粗层自身可以进行有效预测。两者不能混为一谈。建议将其作为论文最重要的理论区分。
+
+修改二：从固定 C 变成可学习的多尺度 RG 流建立：z(0)C0z(1)C1z(2)C2⋯每一层都有：Ks,Cs,Ps要求：Ks+1≈CsKsPs以及：Cs+1Cs≈Cs+1,s+1?这里需要统一索引，正式实现时建议将第二个映射明确写成：Cs+2,s+1Cs+1,s≈Cs+2,s再增加：Ks+1=Rs(Ks)通过多次重整化研究：Ks→K∗重点不是让每层都拥有一个线性动力学模型，而是发现：哪些动力学结构在粗化过程中保持不变，哪些结构逐渐消失，哪些结构必须以记忆项的形式保留。这才是 RG 在世界模型中的真正价值。
+
+修改三：从线性粗层 MPC 改成残差感知的多尺度 MPC不要直接假设粗层线性模型足以完成规划。建议：yt+1=Kcyt+Bcat+gθ(yt,at)+ξt其中：Kcyt：可解释的线性动力学。Bcat：动作影响。gθ：非线性残差。ξt：模型不确定性。规划目标：at:t+H−1minE[k=0∑H−1ℓ(yt+k,at+k)+ℓf(yt+H)]同时考虑预测不确定性。例如：Var(yt+k)如果某个粗层状态预测不确定性过高，则允许规划器调用细层模型进行局部校正。这样可以形成一个真正的多尺度计算机制：普通阶段使用粗层。接触和高不确定性阶段调用细层。细层结果反向校正粗层预测。这比简单地用粗层线性模型完成所有规划更有价值。
+
+九、最终建议保留和删除的内容原始组件我的决定理由Koopman 潜变量动力学保留提供可分析的动力学结构多尺度潜变量保留是算法的主要研究对象硬交换约束修改改为满足条件的精确交换或可测量的近似交换残差闭包保留并扩展加入闭包误差和记忆效应谱 RG 约束大幅修改不应将谱隙比单调直接等同于 RG 流β 函数暂时删除目前没有充分定义半松弛 OT 引导删除首版与核心理论关系不明确，容易稀释贡献线性粗层 MPC保留为基线但不能作为唯一规划器细层残差校正保留并扩展应成为多尺度规划的重要组成P4 样本效率命题删除改为实验假设特别说一下 MSA。你目前把目标一致引导作为可选模块，但它与 RG-Koopman 的核心数学结构没有直接联系。它可能改善目标导向预测，但不能解决：粗层动力学闭包。算子交换。记忆效应。多尺度稳定性。建议第一篇论文完全删除 MSA。不要把两个尚未建立理论联系的研究问题放进同一篇论文。
+
+十、最合适的论文叙事框架三个方向中，我的排序是：叙事方向推荐程度原因多尺度世界模型第一能直接连接预测、规划和控制多尺度控制第二有明确任务价值，但容易被视为模型降维方法RG 理论第三当前理论深度不足以支撑以 RG 为核心的论文我建议采用：Multi-Scale World Models with Renormalization-Consistent Latent Dynamics核心研究问题：Can renormalization-consistent latent dynamics preserve predictive and control-relevant information across temporal and spatial scales under nonlinear state elimination?中文：在非线性动力学的状态消除过程中，如何通过跨尺度算子一致性和记忆闭包机制，保留对长期预测与控制有用的动力学信息？这比 RC-KWM 当前的叙事更准确。
+
+十
+
+一、如果我是审稿人，会提出的三个致命问题我认为以下三个问题决定论文能否通过严格审稿。
+
+Q1：你的粗化映射究竟保留了什么？你必须证明或者实验验证：ker(C)对应的自由度确实可以被消除，或者其影响能够通过有限阶记忆模型恢复。否则所谓的粗层世界模型只是一个有信息损失的低维预测器。
+
+Q2：RG 相比普通多尺度模型究竟多了什么？必须展示：Ks+1=R(Ks)以及尺度迭代的实际效果。如果去掉 RG 迭代，仅保留：CK≈KcC性能几乎不变，那么 RG 只是一个理论包装。
+
+Q3：跨尺度一致性是否真正改善了长期控制？这是最重要的实验问题。你需要证明：Cross-scale Consistency⇒Better Long-horizon Prediction⇒Better Control并且通过消融证明这种改善不是单纯来自参数共享、降维或正则化。
+
+十
+
+二、最终裁决如果让我决定这个项目是否继续，我会这样处理：版本核心内容我的判断RC-KWM v1固定 C + 硬交换 + 残差惩罚不建议投稿RC-KWM v2不变子空间 + 多尺度交换 + 闭包误差值得实验验证RC-KWM v3可学习 RG 流 + 记忆核 + 多尺度 MPC有潜力形成完整研究工作最值得保留的不是谱隙约束，而是跨尺度动力学算子一致性。最值得新增的不是 β 函数，而是粗粒化导致的非 Markov 性建模。最值得证明的不是粗层参数更少，而是粗化之后仍然能够保留对长期预测和控制有用的信息。我认为这个方向真正有价值的数学问题是：How to construct a predictive, control-preserving coarse-grained dynamical system?这实际上比 Koopman + RG 的组合更深。最后给一个明确判断：如果坚持当前 RC-KWM：它更像一个多尺度线性模型降维与控制方案。如果增加不变子空间理论：它成为有数学基础的 Koopman 模型约简方法。如果进一步解决记忆闭包和 RG 固定点：才可能成为具有独立理论贡献的多尺度世界模型。我建议暂时不要写完整论文，也不要急着做大规模机器人实验。先完成一个决定性实验：构造具有已知快慢耦合、可控非 Markov 性的动力系统，比较：普通 Koopman。硬交换 Koopman。近似交换 Koopman。RG 多尺度 Koopman。RG + 有限阶记忆核。重点扫描快慢耦合强度：α∈[0,1]观察五种模型的长期预测误差、闭包误差和控制代价如何随 α 变化。如果 RC-KWM 在弱耦合时有效、强耦合时失效，而增加记忆核后重新获得稳定优势，你就得到了一条非常清晰的理论与实验主线。这比目前 6.8 倍的合成数据 MSE 优势更有论文价值。ChatGPT 可能会出错。请核查重要信息。最新一条回复
+</pre>
+  </details>
+</section>
+
+<!-- ================= REFS ================= -->
+<section id="refs">
+  <div class="sec-head"><div class="sec-num">08 / REFERENCES</div><h2>参考与数据</h2></div>
+  <p class="lede">论文均来自 arXiv；本地语料与扫描结果可复现。外部评审全文见 `research/chatgpt-review-full.txt`。</p>
+  <div class="refs">
+    <div class="ref"><span class="id">2607.19719</span> Koopman Dreamer: Spectrally Constrained Latent Dynamics for Stable World-Model Imagination.</div>
+    <div class="ref"><span class="id">2611.34597</span> μMPC: Microsecond-Scale Nonlinear and World Model Control via Koopman-Linearized Precompilation.</div>
+    <div class="ref"><span class="id">2611.04760</span> Koopman Generative Operators for Efficient Probabilistic Time-Series Forecasting.</div>
+    <div class="ref"><span class="id">2611.11521</span> K-PWM: Control-Oriented Structured Bilinear World Models under Partial Observation.</div>
+    <div class="ref"><span class="id">2611.00951</span> Why Koopman Structure Does Not Help Differentiable World Models for Humanoid Whole-Body Tracking.</div>
+    <div class="ref"><span class="id">2510.12220</span> Hierarchical Koopman Diffusion: Fast Generation with Interpretable Diffusion Trajectory.</div>
+    <div class="ref"><span class="id">2506.15586</span> Time Scale Separation and Hierarchical Control with the Koopman Operator.</div>
+    <div class="ref"><span class="id">2611.24222</span> Target-Consistent Action Guidance via Semi-Unbalanced Optimal Transport for Drifting World Models.</div>
+    <div class="ref"><span class="id">2611.00422</span> A Spectral Renormalization-Group View of Learning.</div>
+    <div class="ref"><span class="id">2608.28581</span> Renormalization-guided Cascade Upscaling for Lattice Field Generation.</div>
+    <div class="ref"><span class="id">2611.04642</span> Stabilizing Neural Emulation of Spatiotemporal Physical Dynamics through Denoising Koopman Latent Dynamics.</div>
+    <div class="ref"><span class="id">2611.08802</span> Scale as a Modality: Multi-Scale Pixel-Space Diffusion Transformers.</div>
+  </div>
+  <p class="small muted" style="margin-top:22px">本地数据：`research/arxiv_scan.json`（114 条）、`results/results.json`（v1）、`results/v2_results.json`（v2）。语料统计来自 `ai-paper-atlas-20261129`：14,374 篇，标题含 world model 615 篇、Koopman 7 篇、renormalization 0 篇。</p>
+</section>
+
+</main>
+
+<footer>
+  <div class="inner">
+    <div>RC-KWM v2 · 重整化一致的多尺度潜变量动力学 · 2026-11-30</div>
+    <div class="mono">SURVEY 114 · ASSERTIONS 15/15 · REVIEW 12,908 CHARS</div>
+  </div>
+</footer>
+
+<script src="assets/katex/katex.min.js"></script>
+<script src="assets/katex/contrib/auto-render.min.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
